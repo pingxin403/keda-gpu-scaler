@@ -43,6 +43,7 @@ import (
 	"github.com/pmady/keda-gpu-scaler/pkg/healthcheck"
 	"github.com/pmady/keda-gpu-scaler/pkg/metrics"
 	nodemetrics "github.com/pmady/keda-gpu-scaler/pkg/nodemetrics"
+	"github.com/pmady/keda-gpu-scaler/pkg/podresources"
 	"github.com/pmady/keda-gpu-scaler/pkg/probes"
 	"github.com/pmady/keda-gpu-scaler/pkg/scaler"
 	"github.com/pmady/keda-gpu-scaler/pkg/version"
@@ -60,6 +61,7 @@ var (
 	agentPort           = flag.Int("agent-port", 6000, "gRPC port the agents listen on")
 	agentTimeout        = flag.Duration("agent-timeout", aggregator.DefaultTimeout, "How long one agent call may take before it drops out of the cycle")
 	agentStaleness      = flag.Duration("agent-staleness", aggregator.DefaultStaleness, "How long the last good fleet answer is served when no agent answers (0 disables)")
+	podResourcesSocket  = flag.String("pod-resources-socket", "", "Kubelet PodResources socket to attribute devices to pods, e.g. /var/lib/kubelet/pod-resources/kubelet.sock (agent role only; empty disables)")
 	mockGPUs            = flag.Int("mock-gpus", 0, "Serve this many synthetic GPUs instead of reading NVML (0 disables; for clusters without GPU hardware)")
 	mockGPUUtilization  = flag.Int("mock-gpu-utilization", 50, "GPU utilization percentage reported by synthetic GPUs when --mock-gpus is set")
 )
@@ -199,7 +201,17 @@ func main() {
 	// An agent serves the internal per-node contract; the other two modes serve
 	// the KEDA ExternalScaler contract.
 	if *role == "agent" {
-		nodemetrics.RegisterNodeMetricsServer(grpcServer, agent.NewServer(metricsCollector, envCtx.NodeName, logger))
+		agentServer := agent.NewServer(metricsCollector, envCtx.NodeName, logger)
+		if *podResourcesSocket != "" {
+			pods, err := podresources.Dial(*podResourcesSocket)
+			if err != nil {
+				logger.Fatal("Failed to open the PodResources socket", zap.String("path", *podResourcesSocket), zap.Error(err))
+			}
+			defer func() { _ = pods.Close() }()
+			agentServer = agentServer.WithPodResources(pods)
+			logger.Info("Attributing devices to pods", zap.String("socket", *podResourcesSocket))
+		}
+		nodemetrics.RegisterNodeMetricsServer(grpcServer, agentServer)
 	} else {
 		gpuScaler := scaler.NewGPUExternalScaler(metricsCollector, logger)
 		pb.RegisterExternalScalerServer(grpcServer, gpuScaler)

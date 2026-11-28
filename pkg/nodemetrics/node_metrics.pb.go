@@ -243,18 +243,90 @@ func (x *DeviceMetrics) GetMigProfile() string {
 	return ""
 }
 
+// PodDeviceAssignment ties a device to the pod container holding it, read from
+// the kubelet PodResources API. Agents without that socket report no
+// assignments.
+type PodDeviceAssignment struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Namespace     string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	PodName       string                 `protobuf:"bytes,2,opt,name=pod_name,json=podName,proto3" json:"pod_name,omitempty"`
+	Container     string                 `protobuf:"bytes,3,opt,name=container,proto3" json:"container,omitempty"`
+	DeviceUuids   []string               `protobuf:"bytes,4,rep,name=device_uuids,json=deviceUuids,proto3" json:"device_uuids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PodDeviceAssignment) Reset() {
+	*x = PodDeviceAssignment{}
+	mi := &file_node_metrics_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PodDeviceAssignment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PodDeviceAssignment) ProtoMessage() {}
+
+func (x *PodDeviceAssignment) ProtoReflect() protoreflect.Message {
+	mi := &file_node_metrics_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PodDeviceAssignment.ProtoReflect.Descriptor instead.
+func (*PodDeviceAssignment) Descriptor() ([]byte, []int) {
+	return file_node_metrics_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *PodDeviceAssignment) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+func (x *PodDeviceAssignment) GetPodName() string {
+	if x != nil {
+		return x.PodName
+	}
+	return ""
+}
+
+func (x *PodDeviceAssignment) GetContainer() string {
+	if x != nil {
+		return x.Container
+	}
+	return ""
+}
+
+func (x *PodDeviceAssignment) GetDeviceUuids() []string {
+	if x != nil {
+		return x.DeviceUuids
+	}
+	return nil
+}
+
 type GetDevicesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Name of the node serving this response, for logs on the aggregator side.
-	Node          string           `protobuf:"bytes,1,opt,name=node,proto3" json:"node,omitempty"`
-	Devices       []*DeviceMetrics `protobuf:"bytes,2,rep,name=devices,proto3" json:"devices,omitempty"`
+	Node          string                 `protobuf:"bytes,1,opt,name=node,proto3" json:"node,omitempty"`
+	Devices       []*DeviceMetrics       `protobuf:"bytes,2,rep,name=devices,proto3" json:"devices,omitempty"`
+	Assignments   []*PodDeviceAssignment `protobuf:"bytes,3,rep,name=assignments,proto3" json:"assignments,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetDevicesResponse) Reset() {
 	*x = GetDevicesResponse{}
-	mi := &file_node_metrics_proto_msgTypes[2]
+	mi := &file_node_metrics_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -266,7 +338,7 @@ func (x *GetDevicesResponse) String() string {
 func (*GetDevicesResponse) ProtoMessage() {}
 
 func (x *GetDevicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_node_metrics_proto_msgTypes[2]
+	mi := &file_node_metrics_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -279,7 +351,7 @@ func (x *GetDevicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDevicesResponse.ProtoReflect.Descriptor instead.
 func (*GetDevicesResponse) Descriptor() ([]byte, []int) {
-	return file_node_metrics_proto_rawDescGZIP(), []int{2}
+	return file_node_metrics_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetDevicesResponse) GetNode() string {
@@ -292,6 +364,13 @@ func (x *GetDevicesResponse) GetNode() string {
 func (x *GetDevicesResponse) GetDevices() []*DeviceMetrics {
 	if x != nil {
 		return x.Devices
+	}
+	return nil
+}
+
+func (x *GetDevicesResponse) GetAssignments() []*PodDeviceAssignment {
+	if x != nil {
+		return x.Assignments
 	}
 	return nil
 }
@@ -323,10 +402,16 @@ const file_node_metrics_proto_rawDesc = "" +
 	"\fmig_instance\x18\x0f \x01(\bR\vmigInstance\x12!\n" +
 	"\fparent_index\x18\x10 \x01(\x05R\vparentIndex\x12\x1f\n" +
 	"\vmig_profile\x18\x11 \x01(\tR\n" +
-	"migProfile\"^\n" +
+	"migProfile\"\x8f\x01\n" +
+	"\x13PodDeviceAssignment\x12\x1c\n" +
+	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x19\n" +
+	"\bpod_name\x18\x02 \x01(\tR\apodName\x12\x1c\n" +
+	"\tcontainer\x18\x03 \x01(\tR\tcontainer\x12!\n" +
+	"\fdevice_uuids\x18\x04 \x03(\tR\vdeviceUuids\"\xa2\x01\n" +
 	"\x12GetDevicesResponse\x12\x12\n" +
 	"\x04node\x18\x01 \x01(\tR\x04node\x124\n" +
-	"\adevices\x18\x02 \x03(\v2\x1a.nodemetrics.DeviceMetricsR\adevices2^\n" +
+	"\adevices\x18\x02 \x03(\v2\x1a.nodemetrics.DeviceMetricsR\adevices\x12B\n" +
+	"\vassignments\x18\x03 \x03(\v2 .nodemetrics.PodDeviceAssignmentR\vassignments2^\n" +
 	"\vNodeMetrics\x12O\n" +
 	"\n" +
 	"GetDevices\x12\x1e.nodemetrics.GetDevicesRequest\x1a\x1f.nodemetrics.GetDevicesResponse\"\x00B2Z0github.com/pmady/keda-gpu-scaler/pkg/nodemetricsb\x06proto3"
@@ -343,21 +428,23 @@ func file_node_metrics_proto_rawDescGZIP() []byte {
 	return file_node_metrics_proto_rawDescData
 }
 
-var file_node_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_node_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_node_metrics_proto_goTypes = []any{
-	(*GetDevicesRequest)(nil),  // 0: nodemetrics.GetDevicesRequest
-	(*DeviceMetrics)(nil),      // 1: nodemetrics.DeviceMetrics
-	(*GetDevicesResponse)(nil), // 2: nodemetrics.GetDevicesResponse
+	(*GetDevicesRequest)(nil),   // 0: nodemetrics.GetDevicesRequest
+	(*DeviceMetrics)(nil),       // 1: nodemetrics.DeviceMetrics
+	(*PodDeviceAssignment)(nil), // 2: nodemetrics.PodDeviceAssignment
+	(*GetDevicesResponse)(nil),  // 3: nodemetrics.GetDevicesResponse
 }
 var file_node_metrics_proto_depIdxs = []int32{
 	1, // 0: nodemetrics.GetDevicesResponse.devices:type_name -> nodemetrics.DeviceMetrics
-	0, // 1: nodemetrics.NodeMetrics.GetDevices:input_type -> nodemetrics.GetDevicesRequest
-	2, // 2: nodemetrics.NodeMetrics.GetDevices:output_type -> nodemetrics.GetDevicesResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	2, // 1: nodemetrics.GetDevicesResponse.assignments:type_name -> nodemetrics.PodDeviceAssignment
+	0, // 2: nodemetrics.NodeMetrics.GetDevices:input_type -> nodemetrics.GetDevicesRequest
+	3, // 3: nodemetrics.NodeMetrics.GetDevices:output_type -> nodemetrics.GetDevicesResponse
+	3, // [3:4] is the sub-list for method output_type
+	2, // [2:3] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_node_metrics_proto_init() }
@@ -371,7 +458,7 @@ func file_node_metrics_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_node_metrics_proto_rawDesc), len(file_node_metrics_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

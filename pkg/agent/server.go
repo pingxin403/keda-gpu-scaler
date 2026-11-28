@@ -21,6 +21,7 @@ package agent
 
 import (
 	"context"
+	"sort"
 
 	"go.uber.org/zap"
 	"google.golang.org/grpc/codes"
@@ -28,6 +29,7 @@ import (
 
 	"github.com/pmady/keda-gpu-scaler/pkg/gpu"
 	nodemetrics "github.com/pmady/keda-gpu-scaler/pkg/nodemetrics"
+	"github.com/pmady/keda-gpu-scaler/pkg/podresources"
 )
 
 // Server implements the NodeMetrics gRPC service on top of a local collector.
@@ -36,6 +38,7 @@ type Server struct {
 	collector gpu.MetricsCollector
 	node      string
 	logger    *zap.Logger
+	pods      PodResources
 }
 
 // NewServer creates an agent server. node is reported back with every response
@@ -59,7 +62,62 @@ func (s *Server) GetDevices(ctx context.Context, _ *nodemetrics.GetDevicesReques
 		out[i] = toProto(d)
 	}
 
-	return &nodemetrics.GetDevicesResponse{Node: s.node, Devices: out}, nil
+	return &nodemetrics.GetDevicesResponse{Node: s.node, Devices: out, Assignments: s.assignments(ctx)}, nil
+}
+
+// PodResources lists the devices held by each pod container.
+type PodResources interface {
+	Assignments(ctx context.Context) (map[string]podresources.Assignment, error)
+}
+
+// WithPodResources enables device-to-pod attribution from the kubelet API.
+func (s *Server) WithPodResources(c PodResources) *Server {
+	s.pods = c
+	return s
+}
+
+// assignments groups the device IDs of each container into one message. A
+// missing PodResources socket only loses attribution, not the metrics.
+func (s *Server) assignments(ctx context.Context) []*nodemetrics.PodDeviceAssignment {
+	if s.pods == nil {
+		return nil
+	}
+	devices, err := s.pods.Assignments(ctx)
+	if err != nil {
+		s.logger.Warn("PodResources API unavailable; serving metrics without pod attribution", zap.Error(err))
+		return nil
+	}
+
+	type key struct{ namespace, pod, container string }
+	type bucket struct {
+		key key
+		ids []string
+	}
+	buckets := make(map[key]*bucket, len(devices))
+	order := make([]key, 0, len(devices))
+	for id, a := range devices {
+		k := key{a.Namespace, a.Pod, a.Container}
+		b, ok := buckets[k]
+		if !ok {
+			b = &bucket{key: k}
+			buckets[k] = b
+			order = append(order, k)
+		}
+		b.ids = append(b.ids, id)
+	}
+
+	out := make([]*nodemetrics.PodDeviceAssignment, 0, len(order))
+	for _, k := range order {
+		b := buckets[k]
+		sort.Strings(b.ids)
+		out = append(out, &nodemetrics.PodDeviceAssignment{
+			Namespace:   b.key.namespace,
+			PodName:     b.key.pod,
+			Container:   b.key.container,
+			DeviceUuids: b.ids,
+		})
+	}
+	return out
 }
 
 func toProto(m gpu.Metrics) *nodemetrics.DeviceMetrics {

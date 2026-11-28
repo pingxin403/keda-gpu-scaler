@@ -27,6 +27,7 @@ import (
 
 	"github.com/pmady/keda-gpu-scaler/pkg/gpu"
 	nodemetrics "github.com/pmady/keda-gpu-scaler/pkg/nodemetrics"
+	"github.com/pmady/keda-gpu-scaler/pkg/podresources"
 )
 
 func TestGetDevicesReturnsEveryMetricField(t *testing.T) {
@@ -88,3 +89,55 @@ func (failingCollector) CollectByUUID(string) (gpu.Metrics, error) {
 func (failingCollector) DeviceCount() (int, error) { return 0, errors.New("nvml down") }
 func (failingCollector) DriverVersion() string     { return "" }
 func (failingCollector) Close() error              { return nil }
+
+type fakePods struct {
+	devices map[string]podresources.Assignment
+	err     error
+}
+
+func (f fakePods) Assignments(context.Context) (map[string]podresources.Assignment, error) {
+	return f.devices, f.err
+}
+
+func TestGetDevicesAttributesDevicesToPods(t *testing.T) {
+	collector := gpu.NewMockCollector(gpu.NewMockDevices(2, 40))
+	podIDs := collectorDevices(t, collector)
+	pods := fakePods{devices: map[string]podresources.Assignment{
+		podIDs[0].UUID: {Namespace: "llm", Pod: "vllm-0", Container: "server"},
+		podIDs[1].UUID: {Namespace: "llm", Pod: "vllm-1", Container: "server"},
+	}}
+
+	server := NewServer(collector, "node-a", zap.NewNop()).WithPodResources(pods)
+	resp, err := server.GetDevices(context.Background(), &nodemetrics.GetDevicesRequest{})
+	if err != nil {
+		t.Fatalf("GetDevices() error = %v", err)
+	}
+	if len(resp.GetAssignments()) != 2 {
+		t.Fatalf("got %d assignments, want 2", len(resp.GetAssignments()))
+	}
+	for _, a := range resp.GetAssignments() {
+		if a.GetNamespace() != "llm" || a.GetContainer() != "server" {
+			t.Errorf("assignment = %+v, want llm/server", a)
+		}
+		if len(a.GetDeviceUuids()) != 1 {
+			t.Errorf("device count = %d, want 1", len(a.GetDeviceUuids()))
+		}
+	}
+}
+
+func TestGetDevicesKeepsMetricsWhenPodResourcesFails(t *testing.T) {
+	collector := gpu.NewMockCollector(gpu.NewMockDevices(1, 10))
+	server := NewServer(collector, "node-a", zap.NewNop()).
+		WithPodResources(fakePods{err: errors.New("socket gone")})
+
+	resp, err := server.GetDevices(context.Background(), &nodemetrics.GetDevicesRequest{})
+	if err != nil {
+		t.Fatalf("GetDevices() error = %v, want metrics without attribution", err)
+	}
+	if len(resp.GetDevices()) != 1 {
+		t.Errorf("got %d devices, want 1", len(resp.GetDevices()))
+	}
+	if len(resp.GetAssignments()) != 0 {
+		t.Errorf("got %d assignments, want none", len(resp.GetAssignments()))
+	}
+}

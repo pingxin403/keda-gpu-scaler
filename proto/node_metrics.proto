@@ -48,8 +48,19 @@ message DeviceMetrics {
     string mig_profile = 17;
 }
 
+// PodDeviceAssignment ties a device to the pod container holding it, read from
+// the kubelet PodResources API. Agents without that socket report no
+// assignments.
+message PodDeviceAssignment {
+    string namespace = 1;
+    string pod_name = 2;
+    string container = 3;
+    repeated string device_uuids = 4;
+}
+
 message GetDevicesResponse {
     // Name of the node serving this response, for logs on the aggregator side.
     string node = 1;
     repeated DeviceMetrics devices = 2;
+    repeated PodDeviceAssignment assignments = 3;
 }

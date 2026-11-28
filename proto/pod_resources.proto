@@ -1,0 +1,38 @@
+// Copyright 2026 The keda-gpu-scaler Authors.
+// Licensed under the Apache License, Version 2.0.
+
+// Subset of the kubelet PodResources API
+// (k8s.io/kubelet/pkg/apis/podresources/v1). Only List and the fields the
+// scaler reads are declared, so the project does not pull in k8s.io/kubelet.
+// The package name and field numbers must match the upstream API exactly.
+syntax = "proto3";
+
+package v1;
+
+option go_package = "github.com/pmady/keda-gpu-scaler/pkg/podresources";
+
+service PodResourcesLister {
+    rpc List(ListPodResourcesRequest) returns (ListPodResourcesResponse) {}
+}
+
+message ListPodResourcesRequest {}
+
+message ListPodResourcesResponse {
+    repeated PodResources pod_resources = 1;
+}
+
+message PodResources {
+    string name = 1;
+    string namespace = 2;
+    repeated ContainerResources containers = 3;
+}
+
+message ContainerResources {
+    string name = 1;
+    repeated ContainerDevices devices = 2;
+}
+
+message ContainerDevices {
+    string resource_name = 1;
+    repeated string device_ids = 2;
+}
